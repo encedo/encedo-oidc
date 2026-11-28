@@ -402,6 +402,14 @@ http {
     limit_req_zone $binary_remote_addr zone=oidc_jwks:10m    rate=60r/m;
     limit_req_zone $binary_remote_addr zone=oidc_signup:10m  rate=20r/m;
     limit_req_status 429;
+    server_tokens off;   # no nginx version in the Server header or error pages
+
+    # HTTPS for a name we do not serve (any other *.oidc.example.com, the bare IP):
+    # refuse the TLS handshake instead of answering with the first tenant.
+    server {
+        listen 443 ssl default_server;
+        ssl_reject_handshake on;
+    }
 
     # HTTP: ACME webroot for renewal + redirect everything else to HTTPS
     server {

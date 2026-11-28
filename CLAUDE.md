@@ -348,7 +348,7 @@ Hand-run `redis-cli` on the server needs `-a "$REDIS_PASSWORD"` from the tenant 
 - Build: `docker build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) -t encedo-oidc:latest .`
 - SSL: `--standalone` for initial cert, `--webroot` for renewal
 - Renewal hook: `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` → `docker exec nginx nginx -s reload`
-- Wildcard DNS `*.oidc.encedo.com A <ip>` — unknown subdomains show SSL error (no wildcard cert, accepted)
+- Wildcard DNS `*.oidc.encedo.com A <ip>` — an unknown subdomain (or the bare IP) gets its TLS handshake refused: `default_server` with `ssl_reject_handshake on` (2026-11-28; before, it was answered by the first tenant behind a certificate error). `server_tokens off`.
 
 ## CSP Hashes
 
