@@ -15,6 +15,7 @@ COPY index.html     index.js     \
      signup-client.html signup-client.js \
      verify-email.html verify-email.js \
      logo.png        favicon.ico og.png ./
+COPY fonts/         ./fonts/
 # HEM SDK from the hem-sdk-js git submodule (clone with --recurse-submodules,
 # or the COPY fails on an empty directory): the browser bundle the pages load,
 # and the module itself, which the server imports to verify key attestations.

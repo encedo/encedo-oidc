@@ -81,9 +81,9 @@ const CSP = [
   "default-src 'self'",
   `connect-src 'self' https://*.ence.do https://api.encedo.com${connectExtra}`,
   "script-src 'self'",
-  `style-src 'self' ${STYLE_HASHES} https://fonts.googleapis.com`,
+  `style-src 'self' ${STYLE_HASHES}`,
   "style-src-attr 'unsafe-inline'",    // inline style= attributes on elements
-  "font-src 'self' https://fonts.gstatic.com",
+  "font-src 'self'",             // fonts/ is self-hosted: no request to Google
   "img-src 'self' data:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -167,6 +167,13 @@ app.get('/signup.js',            (_req, res) => res.sendFile(resolve(ROOT, 'sign
 app.get('/signup-client.js',     (_req, res) => res.sendFile(resolve(ROOT, 'signup-client.js')));
 app.get('/logo.png',        (_req, res) => res.sendFile(resolve(ROOT, 'logo.png')));
 app.get('/favicon.ico',    (_req, res) => res.sendFile(resolve(ROOT, 'favicon.ico')));
+// Self-hosted fonts (fonts/fonts.css + woff2, OFL): only the files that ship, nothing else from the directory.
+const FONT_FILES = new Set(['fonts.css', 'inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2',
+  'ibm-plex-mono-latin-400-normal.woff2', 'ibm-plex-mono-latin-ext-400-normal.woff2',
+  'ibm-plex-mono-latin-500-normal.woff2', 'ibm-plex-mono-latin-ext-500-normal.woff2']);
+app.get('/fonts/:file', (req, res, next) => FONT_FILES.has(req.params.file)
+  ? res.sendFile(resolve(ROOT, 'fonts', req.params.file), { maxAge: '30d' })
+  : next());
 app.get('/og.png',          (_req, res) => res.sendFile(resolve(ROOT, 'og.png')));   // social card for the landing
 app.get('/index.js',        (_req, res) => res.sendFile(resolve(ROOT, 'index.js')));
 // HEM SDK comes from the hem-sdk-js git submodule (pre-built browser bundle).

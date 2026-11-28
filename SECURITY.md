@@ -157,7 +157,7 @@ Set on all responses via `src/app.js`:
 
 | Header | Value |
 |--------|-------|
-| `Content-Security-Policy` | `default-src 'self'`; `connect-src 'self' https://*.ence.do https://api.encedo.com` (+ `CSP_CONNECT_EXTRA`); `script-src 'self'`; `style-src 'self' <sha256 hashes> https://fonts.googleapis.com`; `style-src-attr 'unsafe-inline'`; `font-src 'self' https://fonts.gstatic.com`; `img-src 'self' data:`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'` |
+| `Content-Security-Policy` | `default-src 'self'`; `connect-src 'self' https://*.ence.do https://api.encedo.com` (+ `CSP_CONNECT_EXTRA`); `script-src 'self'`; `style-src 'self' <sha256 hashes>`; `style-src-attr 'unsafe-inline'`; `font-src 'self'` (fonts are self-hosted in `fonts/`: a page sends nothing to Google); `img-src 'self' data:`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'` |
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `no-referrer` |
