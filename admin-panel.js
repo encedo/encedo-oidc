@@ -347,20 +347,50 @@ function attestSummary(u) {
   return bits.join(' · ');
 }
 
+// What the Edit user form held when it opened: Save sends only the fields the
+// admin changed, so a field changed elsewhere meanwhile (an enrollment saving a
+// new hsm_url, an emailed link setting email_verified) is never written back.
+let _euSnapshot = null;
+let _euClaimsSnapshot = null;   // the same for the claims block (its own PUT)
+
+/** The claims block of the Edit user form as its PUT body would carry it. */
+function _editClaimsForm() {
+  return JSON.stringify({ custom_claims: _getClaimsFromUI(), hsm_url_in_userinfo: $('eu-hsm-url-toggle').checked });
+}
+
+/** The Edit user form as the PATCH body would carry it. */
+function _editUserForm() {
+  return {
+    username : $('eu-username').value.trim(),
+    name     : [$('eu-firstname').value.trim(), $('eu-lastname').value.trim()].filter(Boolean).join(' '),
+    email    : $('eu-email').value.trim(),
+    hsm_url  : $('eu-hsm').value.trim(),
+    clients  : [...document.querySelectorAll('#eu-clients-list input:checked')].map(el => el.dataset.cid).sort(),
+    sso      : $('eu-sso').checked,
+    attest_policy: $('eu-attest-policy').value,
+    min_loa  : parseInt($('eu-min-loa').value, 10) || 0,
+  };
+}
+
 async function openEditUser(idx) {
-  const u = _usersCache[idx];
+  _euSnapshot = null;
+  _euClaimsSnapshot = null;
+  // The list may be older than the record (the user enrolled or re-attested in
+  // another tab): open the form on the record as it is now.
+  let u = _usersCache[idx];
+  try {
+    u = await api(`/admin/users/${encodeURIComponent(u.sub)}`);
+    _usersCache[idx] = u;
+  } catch { /* keep the listed copy; Save still sends only what changed */ }
   const parts = (u.name || '').split(' ');
   $('eu-sub').textContent       = u.sub;
   $('eu-username').value        = u.username || '';
   $('eu-firstname').value       = parts[0] || '';
   $('eu-lastname').value        = parts.slice(1).join(' ') || '';
   $('eu-email').value           = u.email || '';
-  _setEmailStatus(u.email_verified === true || u.email_verified === 'true');   // cached, may be stale
+  _setEmailStatus(u.email_verified === true || u.email_verified === 'true');
   setMailButton($('eu-verify-btn'), _mailEnabled ? '' : NO_SMTP);
   $('eu-sso').checked = u.sso !== false;
-  // email_verified can flip OUTSIDE the panel (the user clicks the emailed link),
-  // so the cache is often stale here -- refresh this one field from the server.
-  refreshEmailStatus(u.sub);
   $('eu-hsm').value             = u.hsm_url || '';
   $('eu-kid').textContent       = u.kid || '--';
   $('eu-key-type').textContent  = u.key_type || 'EdDSA';
@@ -374,12 +404,14 @@ async function openEditUser(idx) {
   openModal('modal-edit-user');
   setTimeout(() => $('eu-username').focus(), 60);
   await _renderClientsChecklist(u.clients || []);
+  _euSnapshot = _editUserForm();
   // load claims
   try {
     const claims = await api(`/admin/users/${u.sub}/claims`);
     $('eu-hsm-url-toggle').checked = claims.hsm_url_in_userinfo;
     _renderClaimRows(claims.custom_claims);
-  } catch { _renderClaimRows({}); }
+    _euClaimsSnapshot = _editClaimsForm();
+  } catch { _renderClaimRows({}); }   // not loaded: Save leaves the stored claims alone
 }
 
 function _renderClaimRows(claims) {
@@ -434,27 +466,22 @@ async function _renderClientsChecklist(selectedIds, listId = 'eu-clients-list') 
 }
 
 async function submitEditUser() {
-  const sub       = $('eu-sub').textContent.trim();
-  const firstname = $('eu-firstname').value.trim();
-  const lastname  = $('eu-lastname').value.trim();
-  const updates = {
-    username : $('eu-username').value.trim(),
-    name     : [firstname, lastname].filter(Boolean).join(' '),
-    email    : $('eu-email').value.trim(),
-    hsm_url  : $('eu-hsm').value.trim(),
-    clients  : [...document.querySelectorAll('#eu-clients-list input:checked')].map(el => el.dataset.cid),
-    sso      : $('eu-sso').checked,
-    attest_policy: $('eu-attest-policy').value,
-    min_loa  : parseInt($('eu-min-loa').value, 10) || 0,
-  };
-  if (!updates.username) return toast('Username required', 'err');
-  if (!updates.hsm_url)  return toast('HSM URL required', 'err');
+  const sub  = $('eu-sub').textContent.trim();
+  const form = _editUserForm();
+  if (!form.username) return toast('Username required', 'err');
+  if (!form.hsm_url)  return toast('HSM URL required', 'err');
+  if (!_euSnapshot) return toast('The form is still loading', 'err');
+  // Only what the admin changed in this form (see _euSnapshot).
+  const updates = Object.fromEntries(Object.entries(form)
+    .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(_euSnapshot[k])));
   try {
-    await api(`/admin/users/${sub}`, {method:'PATCH', body:JSON.stringify(updates)});
-    await api(`/admin/users/${sub}/claims`, {method:'PUT', body:JSON.stringify({
-      custom_claims:       _getClaimsFromUI(),
-      hsm_url_in_userinfo: $('eu-hsm-url-toggle').checked,
-    })});
+    if (Object.keys(updates).length) {
+      await api(`/admin/users/${sub}`, {method:'PATCH', body:JSON.stringify(updates)});
+    }
+    const claims = _editClaimsForm();
+    if (_euClaimsSnapshot !== null && claims !== _euClaimsSnapshot) {
+      await api(`/admin/users/${sub}/claims`, {method:'PUT', body:claims});
+    }
     closeModal('modal-edit-user');
     toast('User updated');
     loadUsers();
@@ -549,15 +576,6 @@ async function submitInviteUser() {
 // and update the pill -- only if that user's modal is still open. Does NOT touch
 // _usersCache: the table rows are indexed by position, so reordering the cache
 // would make the Edit buttons open the wrong user.
-async function refreshEmailStatus(sub) {
-  try {
-    const fresh = (await api('/admin/users')).find(u => u.sub === sub);
-    if (fresh && $('eu-sub').textContent.trim() === sub) {
-      _setEmailStatus(fresh.email_verified === true || fresh.email_verified === 'true');
-    }
-  } catch { /* keep the cached value on error */ }
-}
-
 // Green pill when the DB email_verified flag is true, amber otherwise.
 function _setEmailStatus(verified) {
   const el = $('eu-email-status');
