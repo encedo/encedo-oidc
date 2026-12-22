@@ -190,9 +190,18 @@ function toast(msg, type = 'ok') {
   setTimeout(() => t.remove(), 3500);
 }
 
-function copyText(id) {
-  navigator.clipboard.writeText($(id).textContent);
+async function copyText(id, btn) {
+  try {
+    await navigator.clipboard.writeText($(id).textContent.trim());
+  } catch { return toast('Copy failed - select the text and copy it by hand', 'err'); }
   toast('Copied to clipboard');
+  // the icon in the field turns into a tick for a moment
+  if (btn?.classList.contains('copy-btn')) {
+    const icon = btn.innerHTML;
+    btn.classList.add('done');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = icon; }, 1400);
+  }
 }
 
 function toggleTheme() {
@@ -943,7 +952,7 @@ const ACTIONS = {
   'open-add-client':         () => openAddClient(),
   'load-clients':            () => loadClients(),
   'close-modal':             el => closeModal(el.dataset.modal),
-  'copy':                    el => copyText(el.dataset.target),
+  'copy':                    el => copyText(el.dataset.target, el),
   'copy-close':              el => { copyText(el.dataset.target); closeModal(el.dataset.modal); },
   'open-url':                el => window.open($(el.dataset.target).textContent, '_blank'),
   'toggle-pkce':             el => togglePkce(el.id),

@@ -218,6 +218,16 @@ html.light .client-check-name{color:var(--text)}
 .pw-eye{position:absolute;right:3px;top:50%;transform:translateY(-50%);border:none;background:none;color:var(--muted);padding:4px;cursor:pointer;display:grid;place-items:center}
 .pw-eye:hover{color:var(--text)}
 .pw-eye svg{width:13px;height:13px}
+/* Copy icon inside a read-only value (client ID / secret dialogs) */
+.copy-field{position:relative}
+.copy-field>.field-input,.copy-field>.id-badge{padding-right:40px}
+.copy-field>.secret-val{padding-right:30px}
+.copy-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;color:var(--muted);padding:6px;cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.copy-field>.secret-val+.copy-btn{right:-6px}
+.copy-btn:hover{color:var(--text)}
+.copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.copy-btn.done{color:var(--green)}
+.copy-btn svg{width:15px;height:15px}
 </style>
 </head>
 <body>
@@ -956,16 +966,15 @@ html.light .client-check-name{color:var(--text)}
     <div class="modal-body">
       <div class="field">
         <label class="field-label">Client ID</label>
-        <div class="field-input" id="rc-id" style="user-select:all;opacity:.7"></div>
+        <div class="copy-field"><div class="field-input" id="rc-id" style="user-select:all;opacity:.7"></div><button type="button" class="copy-btn" data-action="copy" data-target="rc-id" title="Copy client ID" aria-label="Copy client ID"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
       </div>
       <div class="secret-box">
         <div class="secret-box-label">Client Secret</div>
-        <div class="secret-val" id="rc-secret"></div>
+        <div class="copy-field"><div class="secret-val" id="rc-secret"></div><button type="button" class="copy-btn" data-action="copy" data-target="rc-secret" title="Copy client secret" aria-label="Copy client secret"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
         <div class="secret-warn">&#9888; Copy now &#8212; will not be shown again</div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" data-action="copy" data-target="rc-secret">Copy secret</button>
       <button class="btn btn-primary" data-action="close-modal" data-modal="modal-client-created">Done</button>
     </div>
   </div>
@@ -981,16 +990,15 @@ html.light .client-check-name{color:var(--text)}
     <div class="modal-body">
       <div class="field">
         <label class="field-label">Client ID</label>
-        <div class="id-badge" id="rr-id"></div>
+        <div class="copy-field"><div class="id-badge" id="rr-id"></div><button type="button" class="copy-btn" data-action="copy" data-target="rr-id" title="Copy client ID" aria-label="Copy client ID"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
       </div>
       <div class="secret-box">
         <div class="secret-box-label">New Client Secret</div>
-        <div class="secret-val" id="rr-secret"></div>
+        <div class="copy-field"><div class="secret-val" id="rr-secret"></div><button type="button" class="copy-btn" data-action="copy" data-target="rr-secret" title="Copy client secret" aria-label="Copy client secret"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
         <div class="secret-warn">&#9888; Copy now &#8212; will not be shown again</div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-ghost" data-action="copy" data-target="rr-secret">Copy secret</button>
       <button class="btn btn-primary" data-action="close-modal" data-modal="modal-secret-rotated">Done</button>
     </div>
   </div>
