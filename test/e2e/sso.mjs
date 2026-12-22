@@ -106,22 +106,44 @@ if (await portOpen(CDP_PORT)) throw new Error(`port ${CDP_PORT} is already in us
 const candidates = process.env.CHROME ? [process.env.CHROME] : ['chromium', 'chromium-browser', 'google-chrome'];
 const profile = mkdtempSync(join(tmpdir(), 'oidc-e2e-chrome-'));
 const attempts = [];
+let browser = null;   // the candidate that came up, with its stderr and exit state for later failures
 for (const chrome of candidates) {
   let stderr = '', exit = null;
   const p = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  p.stderr.on('data', d => { stderr += d; });
+  p.stderr.on('data', d => { stderr = (stderr + d).slice(-8000); });
   p.on('error', e => { exit = e.code ?? String(e); });
   p.on('exit', (code, sig) => { exit = code ?? sig; });
   for (let i = 0; i < 100 && exit === null; i++) { if (await portOpen(CDP_PORT)) break; await sleep(100); }
-  if (await portOpen(CDP_PORT)) { procs.push(p); console.log(`browser: ${chrome}`); break; }
+  if (await portOpen(CDP_PORT)) {
+    procs.push(p); console.log(`browser: ${chrome}`);
+    browser = { name: chrome, stderr: () => stderr, exit: () => exit };
+    break;
+  }
   attempts.push(`${chrome}: exit ${exit ?? 'none (still running, no CDP port)'}\n${stderr.trim().split('\n').slice(-8).join('\n')}`);
   try { p.kill(); } catch { /* gone */ }
 }
 if (!(await portOpen(CDP_PORT))) throw new Error(`no browser came up on port ${CDP_PORT}:\n` + attempts.join('\n---\n'));
 
 // ---- minimal CDP driver --------------------------------------------------------
+// On the CI runner the browser has been seen to open the CDP port and then refuse
+// the first /json/new two seconds later (ECONNREFUSED, a dropped connection alike; 2026-11-15, 12-11, 12-22),
+// while the same commit passed on the next run. Give it up to 10 s to come back,
+// and if it does not, say what the browser itself reported instead of a bare "fetch failed".
+async function newTarget() {
+  for (let i = 0; ; i++) {
+    try { return await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT' })).json(); }
+    catch (e) {
+      if (!['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET'].includes(e.cause?.code) || i >= 50) {
+        throw new Error(`browser ${browser.name} stopped answering on port ${CDP_PORT} (${e.cause?.code ?? e.message}), `
+          + `exit ${browser.exit() ?? 'none'}:\n${browser.stderr().trim().split('\n').slice(-12).join('\n')}`);
+      }
+      if (i === 0) console.log(`CDP port ${CDP_PORT}: /json/new failed (${e.cause.code}), retrying for up to 10 s`);
+      await sleep(200);
+    }
+  }
+}
 async function openPage() {
-  const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+  const t = await newTarget();
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise(r => ws.onopen = r);
   let id = 0; const pend = new Map(); const errors = [];
